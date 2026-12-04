@@ -254,4 +254,10 @@ Secrets / vault entries, function env vars, hard-coded URLs or ids that differ b
 **Done when:** an objective, verifiable completion criterion.
 
 ## Phase 2 — …
+
+## Build notes
+<!-- Added while building and after. One dated line each. Use this heading, not a new one. -->
+- **Differs from the plan:** what, and why
+- **Tried, did not work (do not repeat):** what, and why
+- [ ] **Found, not fixed yet:** what, and where
 ```
