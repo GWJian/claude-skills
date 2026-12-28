@@ -203,7 +203,7 @@ Every code step, done by you or by workers, ends with **one** full review by a f
 - **When**: a fix changed what the code does (a condition, a guard, the order of steps, a wait, what is saved or shown). A rename, a comment, a type or formatting did not. If no fix changed behavior, there is no second review.
 - **Who**: a fresh subagent, `model: opus`, `effort: medium`. Narrowing the prompt alone has not made a review cheaper, so the effort is lower too.
 - **What it runs**: `/code-review medium`, or the Review command if one is set.
-- **What you tell it**: the list of fixes (for each one: the file, the place in it, and the finding it answers), and to review only those fixes and the code that calls them. The limits of the first review hold: no project file changed, a time limit on every command. Its findings come back the same way, in one scratchpad file of their own.
+- **What you tell it**: the list of fixes (for each one: the file, the place in it, and the finding it answers), and to review only those fixes and the code that calls them. When a fix changed a button or form handler, or a store, it traces that handler's calls as in Button paths above. The limits of the first review hold: no project file changed, a time limit on every command. Its findings come back the same way, in one scratchpad file of their own.
 - **After it**: sort the findings the same way, fix what that leaves to fix, run the final check again, and stop. Never start a third review: a reviewer nearly always finds something, so reviewing until a round comes back clean does not end. What is left goes in the report.
 
 ## Step 7 — Report back
