@@ -77,7 +77,7 @@ Save the answer as one line in the "Multi-agent" section of `CLAUDE.local.md`, f
 
 ## Step 2 — Split or not
 
-- Small task, or the parts depend on each other: do it yourself, no workers. Say so in one line, run the final check and the UI check as in Step 5, then skip to Step 6.
+- Small task, or the parts depend on each other: do it yourself, no workers. Say so in one line, run the final check, the UI check and the run check as in Step 5, then skip to Step 6.
 - 2+ independent parts: one worker per part, **max 4**. More than 4 parts: join the closest ones until 4 are left. Start more than 4 workers only when the user asks for more in this run.
 
 ## Step 3 — Announce
@@ -174,6 +174,12 @@ Start this step only when every worker has replied. A worker that is still runni
    - **What it may not do**: change a file in the project. A server it started, it stops at the end.
    - **What comes back**: pass or fail for each line, with what it saw as evidence (the text on screen, the console error), written to its own scratchpad file. It replies with a short summary.
    - **After it**: fix what failed, run the final check again, then start a fresh checker with only the failed lines and how to open the app. Not SendMessage: the old checker would re-send its full context on every turn. Twice at most, then list what still fails in the report.
+7. **Run check, when this step changes something that runs but has no screen** (an API route, a script, a CLI command). The final check proves it builds and the tests pass, not that it does the job when started. A step that also changes a screen gets both checks, sent in one message: start the app yourself first, or tell only one checker to start it, as in the UI check.
+   - **Who**: one checker subagent, the Agent tool with `model: sonnet`, `effort: high`.
+   - **What you tell it**: the files of this step; the lines of DONE WHEN that can be seen by running it; how to start it; the test target it may run against (a test database, a sample file, a dry-run flag). It reads those files, starts the change, and checks each line.
+   - **What it may not do**: change a file in the project. With no test target named, it runs nothing that writes real data or sends something out: that line comes back "not run" (rule 1). Every command gets a time limit. A server it started, it stops at the end.
+   - **What comes back**: pass or fail for each line, with the command it ran, the last lines of its output and the exit code, written to its own scratchpad file. It replies with a short summary.
+   - **After it**: as in the UI check.
 
 ## Step 6 — Review
 
@@ -197,12 +203,12 @@ Every code step, done by you or by workers, ends with **one** full review by a f
 - **When**: a fix changed what the code does (a condition, a guard, the order of steps, a wait, what is saved or shown). A rename, a comment, a type or formatting did not. If no fix changed behavior, there is no second review.
 - **Who**: a fresh subagent, `model: opus`, `effort: medium`. Narrowing the prompt alone has not made a review cheaper, so the effort is lower too.
 - **What it runs**: `/code-review medium`, or the Review command if one is set.
-- **What you tell it**: the list of fixes (for each one: the file, the place in it, and the finding it answers), and to review only those fixes and the code that calls them. The limits of the first review hold: no project file changed, a time limit on every command. Its findings come back the same way, in one scratchpad file of their own.
+- **What you tell it**: the list of fixes (for each one: the file, the place in it, and the finding it answers), and to review only those fixes and the code that calls them. When a fix changed a button or form handler, or a store, it traces that handler's calls as in Button paths above. The limits of the first review hold: no project file changed, a time limit on every command. Its findings come back the same way, in one scratchpad file of their own.
 - **After it**: sort the findings the same way, fix what that leaves to fix, run the final check again, and stop. Never start a third review: a reviewer nearly always finds something, so reviewing until a round comes back clean does not end. What is left goes in the report.
 
 ## Step 7 — Report back
 
-Say what each worker returned, what you fixed, what the UI check and each review found, which findings you did not apply (small suggestions, bugs that were there before this step, and rule 3), which fixes came after the last review (no review has seen them), which checks did not run (rule 1), and which preflight files were left alone.
+Say what each worker returned, what you fixed, what the UI check, the run check and each review found, which findings you did not apply (small suggestions, bugs that were there before this step, and rule 3), which fixes came after the last review (no review has seen them), which checks did not run (rule 1), and which preflight files were left alone.
 
 Then add the token table, so each change to this skill can be measured. Run, with the start time from Step 1:
 
