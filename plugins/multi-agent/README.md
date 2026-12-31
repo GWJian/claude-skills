@@ -2,6 +2,18 @@
 
 Runs one coding task with up to 4 parallel worker subagents. This page shows the flow as a picture. The full rules are in the [skill file](skills/multi-agent/SKILL.md).
 
+## Install and run
+
+```
+claude plugin marketplace add GWJian/claude-skills
+claude plugin install multi-agent@gwj-skills
+```
+
+- **Start it**: `/multi-agent <task>` (in the slash menu: `/multi-agent:multi-agent`). With no task, it runs the task already agreed in the chat.
+- **Only you start it**: Claude never starts it on its own (`disable-model-invocation: true` in the skill file).
+- **It needs** a git repository: the snapshot and the diffs use git. The token table at the end needs Python 3; without it the run still finishes and says the table failed.
+- **Setup is optional**: the first run asks once which model the workers get. Every other value has a default, see [Project values](#project-values-optional).
+
 ## How it works
 
 Three lanes: the helper on the left, the main chat in the middle, and the subagents it starts on the right.
@@ -70,11 +82,17 @@ haiku · high              your session model                (subagents)
 
 1. **Values and preflight.** The main chat reads the "Multi-agent" section of the project's `CLAUDE.md` and `CLAUDE.local.md`. `git status` lists the files you already changed: they are left alone. `git stash create` takes a snapshot. It changes no file, and step 5 compares against it to see exactly what the run changed.
 2. **Split or not.** A small task, or parts that depend on each other: no workers start. The main chat does the task itself, runs the final check and, when they apply, the UI check and the run check, and goes straight to step 6. 2+ independent parts: one worker per part, 4 at most. More than 4 parts are joined until 4 are left, unless you ask for more workers in that run. With the optional `graphify` code map, the main chat first looks for links the file names do not show.
-3. **Announce.** Before any worker starts, the main chat says how many workers, what each one does, which files it owns, and its model.
+3. **Announce.** Before any worker starts, the main chat says how many workers, what each one does, which files it owns, and its model and effort. You can switch any worker to opus before it starts.
 4. **Brief and start the workers.** A helper first reads the long reference material (design boards, old code) and returns a short digest. The main chat then settles what the parts share (names, interfaces), checks each decision against real data, and names which part owns each shared concern. All workers start in one message, so they run in parallel. The rules that are the same for every worker are in [worker-rules.md](skills/multi-agent/worker-rules.md), so each brief holds only its own parts. Each worker edits only its own files, runs only the worker check, checks its work against the finish line and the spec, and writes a short report to the scratchpad. The report also says which decisions the worker made itself, and why.
 5. **After the workers.** The main chat waits until every worker has replied. It then compares against the snapshot to see whether a worker left its files, reads every real source diff and not only the report, merges the shared files, and runs the final check (build, lint, tests) once. A part that fails is retried twice at most. A restart goes to a new worker one step up the ladder, and its brief starts with a handoff: what was wrong, the last worker's report, and the files as they were left. When the step changes a screen, checker subagents (one per 1 or 2 screens, 3 at most) open them and check the finish line before the review. They read the page as text and take a screenshot only for how something looks. They use the session's browser tools by default; a line those cannot run (a real touch, a middle click, a really hidden tab, "reduce motion", screenshots saved as files) goes to a checker with its own headless Chrome, not to "not run". A retry goes to a fresh checker with only the failed lines. The main chat never drives the browser itself. When the step changes something that runs but has no screen (an API route, a script, a CLI command), one checker starts it and checks the finish line the same way. Without a test target named in its instructions, it runs nothing that writes real data or sends something out.
 6. **Review.** A fresh subagent runs `/code-review high`, or the command set in `Review command` (for example `/ponytail-review`), and gets the spec too. When the step changed a button, a form handler or a store, it also lists each changed handler's calls in order, to find one that undoes another. The reviewer changes no project file, and writes its findings, with those of any agent its review command starts, to one file in the scratchpad. The main chat fixes only the bugs it confirms in this step's change; small suggestions, and bugs that were there before, go in the report for you to decide. If a fix changed behavior, one smaller second review looks at the fixes only, and traces a fixed handler's calls the same way. There is never a third.
 7. **Report.** The main chat reports what happened, adds a token table per agent from [run_stats.py](skills/multi-agent/run_stats.py), then waits for your "go".
+
+### Three rules that hold in every step
+
+1. **A check that did not run has not passed.** A check with no pasted output and exit code is reported as "not run" or "unverified", never as "passed". A worker's "done" is a claim until the main chat sees the output.
+2. **Only the main chat edits a shared file.** Every other file has exactly one owner, see [Who can change which files](#who-can-change-which-files).
+3. **The spec decides what gets built.** A write-less rule or a review finding ("lean", "unused") never removes or shrinks something the spec asks for. Such a finding is listed in the report, not applied.
 
 ### Why the main chat stays small
 
@@ -109,7 +127,7 @@ All workers share one project folder. File ownership keeps them apart:
 
 ## Project values (optional)
 
-Copy these into your project's `CLAUDE.md` (shared with the team) or `CLAUDE.local.md` (only you). Fill in the `<...>` parts. Every line is optional: a missing line falls back to the default in [SKILL.md](skills/multi-agent/SKILL.md) Step 1.
+Copy these into your project's `CLAUDE.md` (shared with the team) or `CLAUDE.local.md` (only you). Fill in the `<...>` parts. Every line is optional: a missing line falls back to the default in the table below.
 
 ```markdown
 ## Multi-agent
@@ -123,8 +141,17 @@ Copy these into your project's `CLAUDE.md` (shared with the team) or `CLAUDE.loc
 - Review command: <a review slash command | false>
 ```
 
-- `Worker model` goes in `CLAUDE.local.md` only: it is personal (cost, plan limits). If it is missing, the skill asks once and saves it.
-- `Review command` defaults to `/code-review high`.
+| Line | What it does | Where it goes | If the line is missing |
+|---|---|---|---|
+| `Shared files` | Files only the main chat edits | Either file | Any file that 2+ parts would change |
+| `Worker check` | The one command each worker runs on its own files | Either file | Taken from `package.json` or the project's build file |
+| `Final check` | The commands the main chat runs once at the end | Either file | Taken from `package.json` or the build file: build, lint, and the tests if the project has them |
+| `Spec references` | Where the briefs and the review find the requirements | Either file | The requirements agreed in the chat are written into each brief and into the review instructions |
+| `Worker model` | Which model the workers get. Per part: opus · high for hard parts (business rules, money, stock, orders, sign-in, data writes), sonnet · high for simple parts that follow a clear pattern | `CLAUDE.local.md` only: it is personal (cost, plan limits) | Asked once on the first run, then saved there. A new `CLAUDE.local.md` that `.gitignore` does not cover is added to it |
+| `Code map` | Splits the task with [graphify](https://github.com/Graphify-Labs/graphify)'s code graph, to find links between parts that file names hide | `CLAUDE.local.md`: it depends on the tools on your computer. `CLAUDE.md` if the whole team has them | No code map |
+| `Review command` | Runs another review command, for example [ponytail](https://github.com/DietrichGebert/ponytail)'s `/ponytail-review` | The same as `Code map` | `/code-review high`, then `/code-review medium` for the second review |
+
+The main chat says in chat which values it filled in itself. A tool that is named but not installed falls back to the default, and the chat says so.
 
 Examples by stack:
 
@@ -152,3 +179,24 @@ Only with `Code map: graphify`. Needs the `graphify` command and a built graph (
 - `Graph`: this repo's graph is `graphify-out/graph.json`, and that is the default when the line is missing. It can also point to another repo, for example the old app a rewrite ports: use its absolute path.
 - Refresh command: for example `GRAPHIFY_BACKEND=none graphify update .` (code only, no AI call).
 - The skill reads only the `Graph:` line, under any heading, and passes `--graph` to every graphify command, its workers' too.
+
+## Files in this plugin
+
+| File | What it is |
+|---|---|
+| [.claude-plugin/plugin.json](.claude-plugin/plugin.json) | The plugin's name, description and author |
+| [skills/multi-agent/SKILL.md](skills/multi-agent/SKILL.md) | The rules the main chat follows, step by step. Change the behavior here, and update this page in the same commit |
+| [skills/multi-agent/worker-rules.md](skills/multi-agent/worker-rules.md) | The rules that are the same for every worker. The main chat copies it to the scratchpad once, and every brief points to it |
+| [skills/multi-agent/run_stats.py](skills/multi-agent/run_stats.py) | Prints the token table of step 7 from the session's transcripts. Read only, Python 3, nothing to install |
+
+The token table can also be run by hand, from this folder:
+
+```
+python skills/multi-agent/run_stats.py <transcript folder> [start time]
+python skills/multi-agent/run_stats.py --selftest
+```
+
+- `<transcript folder>` is `~/.claude/projects/<project folder>`, where the project folder is the project's full path with every character that is not a letter or a digit turned into `-` (`D:\work\my_app` becomes `D--work-my-app`). The newest session in it is used; pass a session's `.jsonl` file to pick an older one.
+- `[start time]` is an ISO time, for example `2026-11-23T11:09:00`. Only lines from then on count.
+- The table has one row per agent: model and effort, busy time, turns, tool calls, tokens processed, output tokens and peak context. "Processed" is every input token sent to the model (new, cache write and cache read). The last line is the main chat's share of it.
+- `--selftest` checks the counting on a made-up session. Run it after changing the script.
