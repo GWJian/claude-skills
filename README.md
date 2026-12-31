@@ -59,9 +59,11 @@ Already have a spec or hand-off doc for the feature? It isn't regenerated: the d
 
 Each `01` opens with a "read this first" status table, so a new chat can pick the feature up. Later requirement changes are added as dated Rev notes; locked decisions are never edited silently.
 
+Before it reports, it checks the docs against each other: every § that `04` points to exists, every locked decision and acceptance criterion is covered, and no template placeholder is left.
+
 **Use it when** a feature has real decisions to lock (cross-system, schema changes, multiple roles).
 
-Already planned on a Design canvas (UI + a DECISIONS note)? Pass the link; it's copied into the docs and only the gaps are asked. Without a link, it asks once during setup.
+Already planned on a Design canvas (UI + a DECISIONS note)? Pass the link; it's copied into the docs and only the gaps are asked. Without a link, it asks once during setup. If the canvas cannot be read, it says so and asks you to paste the DECISIONS note.
 
 It draws no wireframes. If the feature has a UI and no design yet, `01` says so and suggests `/ui-redesign` or a Design canvas.
 
