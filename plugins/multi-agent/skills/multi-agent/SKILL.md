@@ -71,7 +71,7 @@ Save the answer as one line in the "Multi-agent" section of `CLAUDE.local.md`, f
    - List them in the final report as "left alone".
 2. Take a snapshot, so Step 5 can see exactly what this run changed, even inside a file the user had already edited:
    - Run `git stash create` and keep the hash it prints. It changes nothing: not the files, not the stash list. No output means nothing was changed yet: use `HEAD` as the snapshot.
-   - The snapshot leaves out files git does not track (`??` in the status). For each of those, keep its `git hash-object <file>`.
+   - The snapshot leaves out files git does not track (`??` in the status). For each of those, keep its `git hash-object -w --no-filters <file>`. `-w` also stores the file's content in git, so Step 5 can put the file back.
    - If git cannot make a snapshot (a repository with no commit yet), say so and go on with the `git status` list alone. In Step 5, plain `git diff` then stands in for `git diff <snapshot>`.
 3. Note the start time (`date -Iseconds`). Step 7 counts tokens from then on.
 
@@ -145,10 +145,10 @@ Why the report goes to a file: a long report in a reply can arrive cut off. Why 
 
 Start this step only when every worker has replied. A worker that is still running is still changing files, so a diff or a check taken now would be wrong. Until then, answer nothing: a worker's reply, its idle notice or a repeat of its summary needs no answer, and each answer is one more turn of the whole main chat.
 
-1. **See what the run really changed.** Run `git diff <snapshot> --stat` and `git status --short -uall`. The diff lists every tracked file changed since the snapshot, including a file the user had already edited; the status lists new files. For each untracked preflight file, run `git hash-object` again and compare. Then check ownership:
+1. **See what the run really changed.** Run `git diff <snapshot> --stat` and `git status --short -uall`. The diff lists every tracked file changed since the snapshot, including a file the user had already edited; the status lists new files. For each untracked preflight file, run `git hash-object --no-filters <file>` again and compare. Then check ownership:
    - Compare each worker's "files changed" list with the files it owns.
    - A changed or new file that no worker owns, and that you did not change yourself: a worker left its files. Read that change, then keep it or undo it. `git restore --source=<snapshot> --worktree -- <file>` puts a file back as it was before the run; a new file is deleted.
-   - A preflight file that changed is the user's: show them the diff and ask before you keep or undo anything.
+   - A preflight file that changed is the user's: show them the diff and ask before you keep or undo anything. For an untracked one, with its hash from Step 1: `git diff <hash> <file>` shows the diff, and `git cat-file -p <hash> > <file>` puts the file back. Run that in Bash: PowerShell's `>` saves the file in another encoding.
 2. **Read each worker's real source change**, not only its report: `git diff <snapshot>` on the source files it owns, and every new source file in full (`git diff` does not show new files). Test files and long data files (fixtures, samples, generated files) are left to the reviewer: check only that they exist and that the check ran them. In past runs, reading them in full found nothing the review did not.
 3. **Merge and run what was held back.** Merge the shared-file data files into the shared files yourself. Then run, once, the commands the workers asked for (a code generator, a format).
 4. **Run the final check once** (rule 1).
@@ -167,42 +167,40 @@ Start this step only when every worker has replied. A worker that is still runni
    - The path of the last worker's report, and this line: "This is the last worker's own account. It may be wrong."
    - This line: "The files are as the last attempt left them. Read them first, and keep what is right."
 
-6. **UI check, when this step changes a screen.** Open the screen before the review, not during it: a screen that breaks on first open should be fixed before a reviewer reads the code. You never drive the browser yourself: in past runs, browser work in the main chat cost more than all the workers together.
+6. **UI check, when the task changes a screen.** Open the screen before the review, not during it: a screen that breaks on first open should be fixed before a reviewer reads the code. You never drive the browser yourself: in past runs, browser work in the main chat cost more than all the workers together.
    - **Who**: one checker subagent per 1 or 2 screens, at most 3 checkers, each the Agent tool with `model: sonnet`, `effort: high`. Send them all in one message. Why: every checker turn re-sends its whole context, and screenshots make it grow fast. In past runs one checker for all screens took 81 to 151 turns, reached 300k context, and once cost 7 times what the workers did.
-   - **What you tell it**: its screens; the lines of DONE WHEN (and of the spec) that can be seen on them; how to open the app (the URL, the command that starts it if it is not running, a test login if one is needed). Also check on every screen: it loads, and the console shows no error. With 2+ checkers, start the app yourself first, or tell only one checker to start it, so they do not start it twice.
-   - **Which browser** (say it in its instructions): the session's browser tools by default. They work in the user's own browser, which is already signed in. A line those tools cannot run goes to a checker that starts its own headless Chrome and drives it over the DevTools Protocol, never to "not run" (rule 1):
+   - **Its rules**: copy `checker-rules.md` from this skill's folder into the scratchpad once, with one `cp`, as with `worker-rules.md`. It holds what is the same for every checker: how to read a page, how to start and drive its own Chrome, what it may not change, and what its result holds. You write none of that into the instructions.
+   - **What you tell it**: this first line, word for word: "Read <scratchpad>/checker-rules.md first and follow it." Then its parts: that it is a UI check; its screens; the lines of DONE WHEN (and of the spec) that can be seen on them; how to open the app (the URL, the command that starts it if it is not running, a test login if one is needed); which browser; the absolute path of its result file in the scratchpad. With 2+ checkers, start the app yourself first, or tell only one checker to start it, so they do not start it twice.
+   - **Which browser**: the session's browser tools by default. They work in the user's own browser, which is already signed in. A line those tools cannot run goes to a checker that starts its own headless Chrome, never to "not run" (rule 1):
      - a real finger (touch), a middle click, real keys;
      - a tab that is really hidden;
      - "reduce motion" switched on;
      - phone size without a frame;
      - screenshots saved as files (a gallery for the user, or options drawn side by side on the real app).
 
-     A screen that looks the same signed out may be checked that way as a whole. That Chrome starts signed out, on its own port and its own profile folder in the scratchpad, one per checker, driven by a small script (Node 22 has `WebSocket` and `fetch` built in, so there is nothing to install). It is desktop Chrome, not a phone: what only a real device shows (Safari, a screen reader, an in-app browser) comes back "not run". Why: in a past run three finish-line points stayed "not run" for a day, because the browser tools send made-up touch events and cannot switch "reduce motion" on. A headless Chrome ran all of them the next day. It also showed a bug that a faked hidden tab had passed: a tab that is only told it is hidden still draws frames.
-   - **How it looks** (say it in its instructions): read the page as text first (`get_page_text`, `find`, `read_page`). Take a screenshot only for a line about how something looks (layout, color, spacing). Do several clicks and typing in one `browser_batch` call, not one call each. With its own headless Chrome: one script does many steps, reads numbers from the page, and saves a screenshot as a file, which it reads back only for a line about how something looks.
-   - **What it may not do**: change a file in the project. Its scripts and screenshots go in the scratchpad. A server it started, it stops at the end. A browser it started, it stops by its process id, and never another one: the user's own browser stays as it is.
-   - **What comes back**: pass or fail for each line, with what it saw as evidence (the text on screen, the console error), written to its own scratchpad file. It replies with a short summary.
+     That Chrome starts signed out: a screen that looks the same signed out may be checked that way as a whole. It is desktop Chrome, not a phone: what only a real device shows (Safari, a screen reader, an in-app browser) comes back "not run". Why: in a past run three finish-line points stayed "not run" for a day, because the browser tools send made-up touch events and cannot switch "reduce motion" on. A headless Chrome ran all of them the next day. It also showed a bug that a faked hidden tab had passed: a tab that is only told it is hidden still draws frames.
+   - **What comes back**: pass or fail for each line, with what it saw as evidence (the text on screen, the console error), in its result file. It replies with a short summary.
    - **After it**: fix what failed, run the final check again, then start a fresh checker with only the failed lines and how to open the app. Not SendMessage: the old checker would re-send its full context on every turn. Twice at most, then list what still fails in the report.
-7. **Run check, when this step changes something that runs but has no screen** (an API route, a script, a CLI command). The final check proves it builds and the tests pass, not that it does the job when started. A step that also changes a screen gets both checks, sent in one message: start the app yourself first, or tell only one checker to start it, as in the UI check.
+7. **Run check, when the task changes something that runs but has no screen** (an API route, a script, a CLI command). The final check proves it builds and the tests pass, not that it does the job when started. A task that also changes a screen gets both checks, sent in one message: start the app yourself first, or tell only one checker to start it, as in the UI check.
    - **Who**: one checker subagent, the Agent tool with `model: sonnet`, `effort: high`.
-   - **What you tell it**: the files of this step; the lines of DONE WHEN that can be seen by running it; how to start it; the test target it may run against (a test database, a sample file, a dry-run flag). It reads those files, starts the change, and checks each line.
-   - **What it may not do**: change a file in the project. With no test target named, it runs nothing that writes real data or sends something out: that line comes back "not run" (rule 1). Every command gets a time limit. A server it started, it stops at the end.
-   - **What comes back**: pass or fail for each line, with the command it ran, the last lines of its output and the exit code, written to its own scratchpad file. It replies with a short summary.
+   - **What you tell it**: the same first line. Then its parts: that it is a run check; the files this task changed; the lines of DONE WHEN that can be seen by running it; how to start it; the test target it may run against (a test database, a sample file, a dry-run flag), or "none"; the absolute path of its result file in the scratchpad. With no test target named, a line that writes real data or sends something out comes back "not run" (rule 1).
+   - **What comes back**: pass or fail for each line, with the command it ran, the last lines of its output and the exit code, in its result file. It replies with a short summary.
    - **After it**: as in the UI check.
 
 ## Step 6 — Review
 
-Every code step, done by you or by workers, ends with **one** full review by a fresh subagent. Docs-only steps need no review.
+Every code task, done by you or by workers, ends with **one** full review by a fresh subagent. A docs-only task needs no review.
 
 - **Who**: the Agent tool with `model: opus`, `effort: high`, whatever the session model and effort are.
-- **What it runs**: the Review command (default `/code-review high`) on the whole step's change.
-- **What you tell it**: which files belong to this step, which preflight files to skip, and the spec, so it also checks the change against the spec. Build, lint and a bug review cannot see a missed requirement.
-- **Button paths**: when the step changed a button or form handler, or a store, tell it to list each changed handler's calls in order, with what each one sets or resets. It reports a call that undoes an earlier one, and an end state that does not match what the button says. Why: two calls can each be right and still cancel each other, and a line-by-line read does not show it.
+- **What it runs**: the Review command (default `/code-review high`) on the whole task's change.
+- **What you tell it**: which files belong to this task, which preflight files to skip, and the spec, so it also checks the change against the spec. Build, lint and a bug review cannot see a missed requirement.
+- **Button paths**: when the task changed a button or form handler, or a store, tell it to list each changed handler's calls in order, with what each one sets or resets. It reports a call that undoes an earlier one, and an end state that does not match what the button says. Why: two calls can each be right and still cancel each other, and a line-by-line read does not show it.
 - **What it may not do**: change a file in the project. No fix, no temporary test: it reports, and you fix. Any command it runs, such as the tests, gets a time limit. Say both in its instructions.
 - **What comes back**: only its findings. It writes all of them to a file in the scratchpad (give it the absolute path) and replies with a short summary. If the file write is refused, the findings go in its reply. Read the file, not only the summary: a long reply can arrive cut off.
 - **One list, one file**: the review command may start an agent of its own. Tell the reviewer to wait for that agent and to add its findings to the same file, each marked with where it came from. Then you read one file and answer one reply. In a past run the reviewer's file left out its own agent's findings, and one of them was the most important bug.
 - **After it**: sort the findings, then run the final check again.
-  - A bug in this step's change that you confirmed by reading the code: fix it.
-  - A bug that was there before this step: change no code, and list it in the report. The exception is a bug that this step's change now lets happen: that one is this step's bug, so fix it.
+  - A bug in this task's change that you confirmed by reading the code: fix it.
+  - A bug that was there before this task: change no code, and list it in the report. The exception is a bug that this task's change now lets happen: that one is this task's bug, so fix it.
   - A small suggestion (style, naming, a cleanup, "this could be faster"): change no code, and list it in the report. One that swaps or removes a check can take away what the check was guarding against, so the user decides.
   - A finding that goes against the spec: not applied (rule 3).
 
@@ -216,7 +214,9 @@ Every code step, done by you or by workers, ends with **one** full review by a f
 
 ## Step 7 — Report back
 
-Say what each worker returned, what you fixed, what the UI check, the run check and each review found, which findings you did not apply (small suggestions, bugs that were there before this step, and rule 3), which fixes came after the last review (no review has seen them), which checks did not run (rule 1), and which preflight files were left alone.
+If the spec has a progress tracker (for example the `04` file from spec-docs), update it first: tick the items this task finished, and set its phase's status. An item whose check did not run stays unticked (rule 1).
+
+Say what each worker returned, what you fixed, what the UI check, the run check and each review found, which findings you did not apply (small suggestions, bugs that were there before this task, and rule 3), which fixes came after the last review (no review has seen them), which checks did not run (rule 1), and which preflight files were left alone.
 
 Then add the token table, so each change to this skill can be measured. Run, with the start time from Step 1:
 
@@ -226,7 +226,7 @@ PYTHONIOENCODING=utf-8 python "<this skill's folder>/run_stats.py" "$HOME/.claud
 
 `<project folder>` is the project's full path with every character that is not a letter or a digit turned into `-` (for example `D:\work\my_app` → `D--work-my-app`). Paste the table it prints as it is. If it fails, say so in one line and go on.
 
-Explain the step, then wait for the user's "go".
+Explain what the task changed, then stop and wait for the user's "go". Start nothing else on your own: not the next task, and not the next phase of a plan.
 
 ## Optional: graphify (`Code map: graphify`)
 

@@ -1,6 +1,7 @@
 ---
 name: spec-docs
 description: Drive the Spec-Driven Development doc workflow (2-4 docs) for a new feature - research the codebase, interview the user to lock decisions, then generate docs/<feature>/ containing 01 feature spec (with LOCKED decision table), 02 implementation plan, 03 user journey (optional - multi-role features only), 04 phase tracker. Use when the user invokes /spec-docs, says "spec 流程", "四文档", "spec-driven", or asks to write requirement/design docs before coding a feature, or hands over a Design canvas link to turn into docs.
+argument-hint: "[feature name] [canvas link, optional]"
 ---
 
 Drive the Spec-Driven Development (SDD) workflow: docs first, lock them, then code follows the docs. The deliverable is a `docs/<feature_name>/` folder with numbered documents containing **complete content — never empty skeletons**.
@@ -14,7 +15,7 @@ Drive the Spec-Driven Development (SDD) workflow: docs first, lock them, then co
   - **Medium** (single-repo feature that still has decisions to lock) → 01 + 04 only. With no 02, 04 points to 01 (Decisions, Acceptance criteria) instead of 02 §, and 01's **Plan (02)** row says `n/a (medium)`.
   - **Trivial** (done within a day, no decisions) → say so and recommend skipping this workflow; just do the change.
   - **Already documented** (a spec or hand-off doc for this feature already exists in `docs/`) → do **not** regenerate or re-interview. Read it, map its sections onto the templates below, report the gaps in one short table, and stop. If the user wants them filled, edit that doc with a Rev note at the top. A different file layout alone is not a gap.
-  - **Canvas exists** (the user gives a claude.ai Design canvas link with the UI and a DECISIONS note) → proceed from it. Read it read-only with the Artifact tool: `project/canvas.json` (sticky notes + board titles), then the `.dc.html` of the non-UI boards (DB, flows). Pick the document set by size as above. More than one canvas (e.g. a counter-proposal) → ask which one was chosen.
+  - **Canvas exists** (the user gives a claude.ai Design canvas link with the UI and a DECISIONS note) → proceed from it. Read it read-only with the Artifact tool: `project/canvas.json` (sticky notes + board titles), then the `.dc.html` of the non-UI boards (DB, flows). Pick the document set by size as above. More than one canvas (e.g. a counter-proposal) → ask which one was chosen. The canvas cannot be read (no Artifact tool, or no access to the link) → say so, ask the user to paste its DECISIONS note, pre-fill the decisions from it in Step 4, and treat everything else as if there were no canvas.
 
 ## Step 2 — BACKLOG
 
@@ -40,7 +41,7 @@ Drive the Spec-Driven Development (SDD) workflow: docs first, lock them, then co
 
 ## Step 5 — GENERATE
 
-Create `docs/<feature_name>/` and write the documents with full content following the templates below. Then report a short summary and point to Phase 1 of 04 as the next step.
+Create `docs/<feature_name>/` and write the documents with full content following the templates below. Then run the self-check at the end of this step, report a short summary and point to Phase 1 of 04 as the next step.
 
 Write only the numbered documents here. Do not put this feature's content into `docs/backlog.md`: while the feature is being built, `docs/<feature_name>/` is the truth.
 
@@ -58,6 +59,15 @@ Write only the numbered documents here. Do not put this feature's content into `
 | "Not taken, and why" (from another canvas) | 02 §7 |
 
 Then add what a canvas lacks: acceptance criteria, 02 §4.5 manual steps (collect any per-environment URL or secret the boards mention), 02 §6 verification, and 04.
+
+**Self-check** — before the summary, read the documents against each other and fix what fails:
+
+- Every `§` that 04 points to exists in 02. With no 02 (medium): every section of 01 that 04 names exists.
+- Every locked decision that needs building is covered by 02 (§4 or §5) and by a task in 04; a deferred one is in 02 §8. With no 02: by a task in 04.
+- Every acceptance criterion in 01 is covered by a **Done when** in 04 or a check in 02 §6.
+- No template placeholder is left (`<...>`, `…`, `YYYY-MM-DD`). **Priority: TBD** may stay.
+
+What cannot be fixed without an answer from the user goes in the summary as an open point.
 
 ## Standing rules
 
@@ -91,7 +101,7 @@ Each needs its own spec first: run `/spec-docs` with its name.
 
 | # | Feature | Why this rank | What it needs, from the code | Size |
 |---|---|---|---|---|
-| 1 | <this feature> | … | … | S / M / L |
+| 1 | <this feature> | … | … | Trivial / Medium / Large |
 
 ## Known issues, small
 
