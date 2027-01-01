@@ -41,7 +41,7 @@ Drive the Spec-Driven Development (SDD) workflow: docs first, lock them, then co
 
 ## Step 5 — GENERATE
 
-Create `docs/<feature_name>/` and write the documents with full content following the templates below. Then run the self-check at the end of this step, report a short summary and point to Phase 1 of 04 as the next step.
+Create `docs/<feature_name>/` and write the documents with full content following the templates below. Then run the self-check and, for a Large feature, the fresh reader (both at the end of this step), report a short summary and point to Phase 1 of 04 as the next step.
 
 Write only the numbered documents here. Do not put this feature's content into `docs/backlog.md`: while the feature is being built, `docs/<feature_name>/` is the truth.
 
@@ -64,17 +64,31 @@ Then add what a canvas lacks: acceptance criteria, 02 §4.5 manual steps (collec
 
 - Every `§` that 04 points to exists in 02. With no 02 (medium): every section of 01 that 04 names exists.
 - Every locked decision that needs building is covered by 02 (§4 or §5) and by a task in 04; a deferred one is in 02 §8. With no 02: by a task in 04.
-- Every acceptance criterion in 01 is covered by a **Done when** in 04 or a check in 02 §6.
+- Every acceptance criterion in 01 has a number (AC1, AC2 …), and each number appears in a **Done when** in 04 or a check in 02 §6.
+- Every **[P]** task in 04 names its files, and no two **[P]** tasks in one phase name the same file.
 - No template placeholder is left (`<...>`, `…`, `YYYY-MM-DD`). **Priority: TBD** may stay.
 
 What cannot be fixed without an answer from the user goes in the summary as an open point.
+
+**Fresh reader** (Large only) — the self-check is done by the chat that wrote the docs. It remembers the interview, so a gap in the docs reads as filled. After the self-check, start one subagent that has seen none of this chat (the Agent tool, `model: sonnet`). Give it only this, with the real folder name:
+
+```text
+Read every file in docs/<feature_name>/. You are picking this feature up in a new chat: you have the docs and the code, not the conversation that produced them. Could you start Phase 1 of the 04 file from these docs alone? List each thing you would have to ask someone or guess, with the file and the line. A design the docs link to and you cannot open is not a gap. Change no file. Reply with the list only, or "nothing".
+```
+
+- What this chat or the research already answers: fix it in the docs.
+- What only the user can answer: an open point in the summary.
+- Once only. Do not send the fixed docs to a second reader: a reader nearly always finds something.
+- No Agent tool: skip it, and say so in the summary.
 
 ## Standing rules
 
 - Documents are written in **English**; converse with the user in their language.
 - A requirement change later = add a **Rev note** at the top of 01/02 (`**Rev YYYY-MM-DD (a):** what changed and why`) and update the body to match — never rewrite from scratch, never silently edit locked decisions. One line per rev, newest first, directly under the status table; the **Last updated** cell names only the latest rev. The Design artifacts sync log keeps the same order.
 - 04 is the single source of truth for progress: during implementation, tick its checkboxes and update the status table as items complete.
-- Slice phases so each is independently verifiable; backend before UI; verification as its own phase; every phase ends with a one-line objective **Done when**; the manual steps from 02 §4.5 appear as their own checkbox items so they are not lost at promotion.
+- Slice phases so each is independently verifiable; backend before UI; verification as its own phase; every phase ends with a one-line objective **Done when** that names the acceptance criteria it proves (AC1, AC4); the manual steps from 02 §4.5 appear as their own checkbox items so they are not lost at promotion.
+- Acceptance criteria in 01 are numbered AC1, AC2 … in order. A number is never reused or renumbered, so 04 and a Rev note can point to it.
+- In 04, a task names the file or files it changes (from 02 §5 or the research) when they are known; do not guess a path. Mark a task **[P]** when it changes no file that another task in its phase changes and needs none of them finished first: those tasks can be built in parallel, for example by /multi-agent.
 - In 04, reference 02's sections by § number instead of duplicating content.
 - The backlog is updated at the end, not the start. Once the feature is committed and the user asks to fold its docs in: add a row to Built so far (what it does, the commit, `git show <commit>:docs/<feature_name>/01-<feature_name>.md`), remove its row from Next features, move its deferred and out-of-scope decisions to Left out on purpose, add any issues found but not fixed to Known issues, then delete `docs/<feature_name>/` (it stays readable in git). Never fold in or delete docs unasked.
 - spec-docs does not draw wireframes. If the feature has a UI and no design exists yet, say so in 01 "Design artifacts" and suggest /ui-redesign or a Design canvas.
@@ -152,7 +166,7 @@ As a <role>, I want <action> so <benefit>.
 - Edge case one
 
 ## Acceptance criteria
-- [ ] Acceptance point one
+- [ ] AC1 Acceptance point one
 
 ## Related paths and tools
 - Absolute repo paths, and who owns each part
@@ -204,6 +218,7 @@ Secrets / vault entries, function env vars, hard-coded URLs or ids that differ b
 - Open with the test environment's constraints (payment sandbox behaviour, email sandbox recipients, test accounts and roles needed) so a failing check is not mistaken for a bug
 - Group by layer: database first, then each repo
 - Include at least one race, one permission-denied, and one wrong-state transition
+- Each check names the acceptance criteria it proves (AC1, AC4)
 - Each phase in 04 points here for its "Done when"
 
 ## 7. Risks & notes
@@ -244,7 +259,7 @@ Secrets / vault entries, function env vars, hard-coded URLs or ids that differ b
 > The construction schedule for 02 (the implementation plan); all § references point there.
 > Update the checkboxes and status table as work progresses.
 
-**Legend:** ⬜ Not started · 🔄 In progress · ✅ Done
+**Legend:** ⬜ Not started · 🔄 In progress · ✅ Done · **[P]** can be built in parallel with the other [P] tasks of its phase
 
 ## Status summary
 | Phase | What | Status |
@@ -258,10 +273,11 @@ Secrets / vault entries, function env vars, hard-coded URLs or ids that differ b
 **Current phase:** not started
 
 ## Phase 1 — <name> — §4
-- [ ] Task one
-- [ ] Task two
+- [ ] [P] Task one — `path/to/file`
+- [ ] [P] Task two — `path/to/other_file`
+- [ ] Task three, needs the two above — `path/to/third_file`
 
-**Done when:** an objective, verifiable completion criterion.
+**Done when:** an objective, verifiable completion criterion. Proves AC1, AC2.
 
 ## Phase 2 — …
 
