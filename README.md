@@ -47,10 +47,10 @@ Docs first, code second. Before coding a feature, it researches your codebase (a
 
 | Doc | What it is |
 |-----|------------|
-| `01` feature spec | The ticket — summary, flow, edge cases, and a LOCKED decision table |
+| `01` feature spec | The ticket — summary, flow, edge cases, numbered acceptance criteria (AC1, AC2 …), and a LOCKED decision table |
 | `02` implementation plan | The blueprint — verified current-state inventory + schema/UI design |
 | `03` user journey | Per-role walkthrough of the whole feature, plus FAQ *(optional — only when ≥2 roles have meaningfully different journeys)* |
-| `04` phase tracker | Checkbox construction schedule — the single source of truth for progress. Ends with Build notes, filled in while building: what differs from the plan, what was tried and did not work, what was found but not fixed |
+| `04` phase tracker | Checkbox construction schedule — the single source of truth for progress. A task names the files it changes, `[P]` marks the tasks that can be built in parallel, and each phase's "Done when" names the acceptance criteria it proves. Ends with Build notes, filled in while building: what differs from the plan, what was tried and did not work, what was found but not fixed |
 | `docs/backlog.md` | The project's one planning doc, outside the feature folder — see [The backlog](#the-backlog) |
 
 Scales by feature size: large features get `01` + `02` + `04` (plus `03` only for genuinely multi-role features), medium get `01` + `04`, trivial ones skip the workflow entirely.
@@ -59,7 +59,7 @@ Already have a spec or hand-off doc for the feature? It isn't regenerated: the d
 
 Each `01` opens with a "read this first" status table, so a new chat can pick the feature up. Later requirement changes are added as dated Rev notes; locked decisions are never edited silently.
 
-Before it reports, it checks the docs against each other: every § that `04` points to exists, every locked decision and acceptance criterion is covered, and no template placeholder is left.
+Before it reports, it checks the docs against each other: every § that `04` points to exists, every locked decision and every numbered acceptance criterion is covered, no two parallel tasks share a file, and no template placeholder is left. For a large feature, a fresh subagent that has not seen the chat then reads the docs and lists what it would still have to ask; those gaps are fixed in the docs or reported as open points.
 
 **Use it when** a feature has real decisions to lock (cross-system, schema changes, multiple roles).
 

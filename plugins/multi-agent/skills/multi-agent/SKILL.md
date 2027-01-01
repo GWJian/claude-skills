@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 Run the task in `$ARGUMENTS` with worker subagents. If it is empty, use the task already agreed in this chat.
 
+**This file has 7 steps and two optional sections.** If you cannot see Step 7 below, the file was cut: when a long chat is summarized, only the first part of a skill is kept. Read the rest from `${CLAUDE_SKILL_DIR}/SKILL.md` before you go on.
+
 **Keep the main chat small.** Every main-chat turn re-sends the whole chat, so late in a run one turn costs as much as many worker turns. In past runs the main chat used about 65% of all tokens. So big reading, browser work and long jobs go to subagents. The main chat decides, briefs, merges, fixes and checks.
 
 ## Rules for every step
@@ -73,6 +75,14 @@ Save the answer as one line in the "Multi-agent" section of `CLAUDE.local.md`, f
    - Run `git stash create` and keep the hash it prints. It changes nothing: not the files, not the stash list. No output means nothing was changed yet: use `HEAD` as the snapshot.
    - The snapshot leaves out files git does not track (`??` in the status). For each of those, keep its `git hash-object -w --no-filters <file>`. `-w` also stores the file's content in git, so Step 5 can put the file back.
    - If git cannot make a snapshot (a repository with no commit yet), say so and go on with the `git status` list alone. In Step 5, plain `git diff` then stands in for `git diff <snapshot>`.
+   - The snapshot also leaves out files git ignores (`.env`, `CLAUDE.local.md`). `git status` and `git diff` never show them, so a worker could change one unseen. Keep a fingerprint of each in the scratchpad:
+
+     ```bash
+     git -c core.quotepath=false ls-files -o -i --exclude-standard --directory | sed '/\/$/d' > "<scratchpad>/ignored.txt"
+     git hash-object --no-filters --stdin-paths < "<scratchpad>/ignored.txt" | paste - "<scratchpad>/ignored.txt" > "<scratchpad>/ignored-before.txt"
+     ```
+
+     Ignored folders (`node_modules/`, `build/`) are left out: they hold generated files. This keeps no copy of a file, so Step 5 can see a change but cannot put the file back. If the commands fail, say so and go on: ignored files are then unchecked.
 3. Note the start time (`date -Iseconds`). Step 7 counts tokens from then on.
 
 ## Step 2 — Split or not
@@ -145,10 +155,11 @@ Why the report goes to a file: a long report in a reply can arrive cut off. Why 
 
 Start this step only when every worker has replied. A worker that is still running is still changing files, so a diff or a check taken now would be wrong. Until then, answer nothing: a worker's reply, its idle notice or a repeat of its summary needs no answer, and each answer is one more turn of the whole main chat.
 
-1. **See what the run really changed.** Run `git diff <snapshot> --stat` and `git status --short -uall`. The diff lists every tracked file changed since the snapshot, including a file the user had already edited; the status lists new files. For each untracked preflight file, run `git hash-object --no-filters <file>` again and compare. Then check ownership:
+1. **See what the run really changed.** Run `git diff <snapshot> --stat` and `git status --short -uall`. The diff lists every tracked file changed since the snapshot, including a file the user had already edited; the status lists new files. For each untracked preflight file, run `git hash-object --no-filters <file>` again and compare. For the ignored files, run the two Step 1 commands again with `ignored-after.txt` as the last file, then `diff` the before and after files: no output means none changed. Then check ownership:
    - Compare each worker's "files changed" list with the files it owns.
    - A changed or new file that no worker owns, and that you did not change yourself: a worker left its files. Read that change, then keep it or undo it. `git restore --source=<snapshot> --worktree -- <file>` puts a file back as it was before the run; a new file is deleted.
    - A preflight file that changed is the user's: show them the diff and ask before you keep or undo anything. For an untracked one, with its hash from Step 1: `git diff <hash> <file>` shows the diff, and `git cat-file -p <hash> > <file>` puts the file back. Run that in Bash: PowerShell's `>` saves the file in another encoding.
+   - An ignored file that changed, appeared or is gone, that no worker owns, and that no command of yours rewrote (an install or a build rewrites generated files): a worker left its files. There is no copy to put it back from. Say in chat which file, right away, and list it in the report.
 2. **Read each worker's real source change**, not only its report: `git diff <snapshot>` on the source files it owns, and every new source file in full (`git diff` does not show new files). Test files and long data files (fixtures, samples, generated files) are left to the reviewer: check only that they exist and that the check ran them. In past runs, reading them in full found nothing the review did not.
 3. **Merge and run what was held back.** Merge the shared-file data files into the shared files yourself. Then run, once, the commands the workers asked for (a code generator, a format).
 4. **Run the final check once** (rule 1).
@@ -216,7 +227,7 @@ Every code task, done by you or by workers, ends with **one** full review by a f
 
 If the spec has a progress tracker (for example the `04` file from spec-docs), update it first: tick the items this task finished, and set its phase's status. An item whose check did not run stays unticked (rule 1).
 
-Say what each worker returned, what you fixed, what the UI check, the run check and each review found, which findings you did not apply (small suggestions, bugs that were there before this task, and rule 3), which fixes came after the last review (no review has seen them), which checks did not run (rule 1), and which preflight files were left alone.
+Say what each worker returned, what you fixed, what the UI check, the run check and each review found, which findings you did not apply (small suggestions, bugs that were there before this task, and rule 3), which fixes came after the last review (no review has seen them), which checks did not run (rule 1), which ignored files changed during the run, and which preflight files were left alone.
 
 Then add the token table, so each change to this skill can be measured. Run, with the start time from Step 1:
 
